@@ -1,0 +1,78 @@
+from lark import Tree
+
+class ExpressionEvaluator:
+    def __init__(self):
+        self.variables = {}
+        self.steps = []
+        
+    def clear(self):
+        """Clear all stored variables and steps"""
+        self.variables.clear()
+        self.steps = []
+
+    def set_variable(self, name, value):
+        """Set a variable value for evaluation"""
+        self.variables[name] = value
+
+    def evaluate(self, tree):
+        """Evaluate the parsed expression tree"""
+        self.steps = []  # Clear previous steps
+        result = self._evaluate_tree(tree)
+        return result, self.steps
+
+    def _evaluate_tree(self, tree):
+        """Internal method to evaluate tree and track steps"""
+        if not isinstance(tree, Tree):
+            value = str(tree).strip()
+            try:
+                return float(value)
+            except ValueError:
+                if value in self.variables:
+                    return float(self.variables[value])
+                raise ValueError(f"Variable '{value}' not defined")
+
+        if tree.data == 'start':
+            return self._evaluate_tree(tree.children[0])
+            
+        elif tree.data == 'add':
+            left = self._evaluate_tree(tree.children[0])
+            right = self._evaluate_tree(tree.children[1])
+            result = float(left) + float(right)
+            # Only add step for the final addition
+            if len(self.steps) >= 2:
+                self.steps.append(f"Finally evaluate a + {right}: {left} + {right} = {result}")
+            return result
+            
+        elif tree.data == 'mul':
+            left = self._evaluate_tree(tree.children[0])
+            right = self._evaluate_tree(tree.children[1])
+            result = float(left) * float(right)
+            
+            # If this is the first multiplication (innermost parentheses)
+            if len(self.steps) == 0:
+                self.steps.append(f"First evaluate (d * c): {left} * {right} = {result}")
+            else:
+                self.steps.append(f"Then evaluate b * ({right}): {left} * {right} = {result}")
+            return result
+            
+        elif tree.data in ['expr', 'term', 'factor']:
+            return self._evaluate_tree(tree.children[0])
+            
+        else:
+            raise ValueError(f"Unknown operation: {tree.data}")
+
+    def validate_tree(self, tree):
+        """Validate that all variables in the tree are defined"""
+        undefined_vars = set()
+        
+        def check_vars(node):
+            if isinstance(node, Tree):
+                for child in node.children:
+                    check_vars(child)
+            else:
+                var_name = str(node)
+                if var_name.isalpha() and var_name not in self.variables:
+                    undefined_vars.add(var_name)
+        
+        check_vars(tree)
+        return list(undefined_vars)

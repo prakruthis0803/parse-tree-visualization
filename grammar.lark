@@ -1,9 +1,10 @@
 // Basic arithmetic expression grammar
 start: expr
 
-// Expression level - addition
+// Expression level - addition and subtraction
 expr: term                      -> single
     | expr "+" term            -> add
+    | expr "-" term            -> sub
 
 // Term level - multiplication
 term: factor                    -> single_factor
@@ -13,6 +14,7 @@ term: factor                    -> single_factor
 factor: NUMBER                  -> number
       | NAME                   -> var
       | "(" expr ")"          -> paren
+      | "-" factor            -> neg   // For negative numbers
 
 // Import common tokens
 %import common.NUMBER

@@ -2,3 +2,5 @@ streamlit
 lark-parser
 graphviz
 pydot
+matplotlib
+pandas

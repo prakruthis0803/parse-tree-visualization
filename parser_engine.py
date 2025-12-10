@@ -104,35 +104,223 @@ def _tree_to_string(tree):
     return str(tree)
 
 def get_lmd_steps(tree):
-    if not isinstance(tree, Tree):
-        return [str(tree)]
+    """Generate Left-Most Derivation steps with proper sentential forms"""
+    steps = ["expr"]  # Start with the start symbol
     
-    steps = ["start"]
-    current = tree
-    while True:
-        if isinstance(current, Tree):
-            steps.append(_tree_to_string(current))
-            if not current.children:
-                break
-            current = current.children[0]
-        else:
-            steps.append(str(current))
-            break
+    def find_leftmost_nonterminal(form_parts):
+        """Find the index of the leftmost non-terminal in the sentential form"""
+        nonterminals = ['expr', 'term', 'factor']
+        for i, part in enumerate(form_parts):
+            if part in nonterminals:
+                return i
+        return -1
+    
+    def expand_node(node, form_parts, position):
+        """Recursively expand nodes in leftmost order"""
+        if not isinstance(node, Tree):
+            return
+        
+        # Map node type to non-terminal
+        if node.data == 'start':
+            # Start: expr
+            form_parts[position] = 'expr' if len(node.children) > 0 else str(node.children[0])
+            if node.children:
+                expand_node(node.children[0], form_parts, position)
+                
+        elif node.data == 'single':
+            # expr → term
+            form_parts[position] = 'term'
+            steps.append(' '.join(form_parts))
+            if node.children:
+                expand_node(node.children[0], form_parts, position)
+                
+        elif node.data == 'add':
+            # expr → expr + term
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['expr', '+', 'term'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            # Expand left expr first (LMD)
+            expand_node(node.children[0], form_parts, position)
+            # Then find and expand term
+            term_pos = find_leftmost_nonterminal(form_parts)
+            if term_pos >= 0:
+                expand_node(node.children[1], form_parts, term_pos)
+                
+        elif node.data == 'sub':
+            # expr → expr - term
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['expr', '-', 'term'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            expand_node(node.children[0], form_parts, position)
+            term_pos = find_leftmost_nonterminal(form_parts)
+            if term_pos >= 0:
+                expand_node(node.children[1], form_parts, term_pos)
+                
+        elif node.data == 'single_factor':
+            # term → factor
+            form_parts[position] = 'factor'
+            steps.append(' '.join(form_parts))
+            if node.children:
+                expand_node(node.children[0], form_parts, position)
+                
+        elif node.data == 'mul':
+            # term → term * factor
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['term', '*', 'factor'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            # Expand left term first (LMD)
+            expand_node(node.children[0], form_parts, position)
+            # Then find and expand factor
+            factor_pos = find_leftmost_nonterminal(form_parts)
+            if factor_pos >= 0:
+                expand_node(node.children[1], form_parts, factor_pos)
+                
+        elif node.data == 'paren':
+            # factor → ( expr )
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['(', 'expr', ')'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            # Find expr position
+            expr_pos = find_leftmost_nonterminal(form_parts)
+            if expr_pos >= 0:
+                expand_node(node.children[0], form_parts, expr_pos)
+                
+        elif node.data == 'var':
+            # factor → NAME
+            form_parts[position] = str(node.children[0])
+            steps.append(' '.join(form_parts))
+            
+        elif node.data == 'number':
+            # factor → NUMBER
+            form_parts[position] = str(node.children[0])
+            steps.append(' '.join(form_parts))
+    
+    form = ['expr']
+    expand_node(tree, form, 0)
     return steps
 
 def get_rmd_steps(tree):
-    if not isinstance(tree, Tree):
-        return [str(tree)]
+    """Generate Right-Most Derivation steps with proper sentential forms"""
+    steps = ["expr"]  # Start with the start symbol
     
-    steps = ["start"]
-    current = tree
-    while True:
-        if isinstance(current, Tree):
-            steps.append(_tree_to_string(current))
-            if not current.children:
-                break
-            current = current.children[-1]
-        else:
-            steps.append(str(current))
-            break
+    def find_rightmost_nonterminal(form_parts):
+        """Find the index of the rightmost non-terminal in the sentential form"""
+        nonterminals = ['expr', 'term', 'factor']
+        for i in range(len(form_parts) - 1, -1, -1):
+            if form_parts[i] in nonterminals:
+                return i
+        return -1
+    
+    def expand_node(node, form_parts, position):
+        """Recursively expand nodes in rightmost order"""
+        if not isinstance(node, Tree):
+            return
+        
+        # Map node type to non-terminal
+        if node.data == 'start':
+            # Start: expr
+            form_parts[position] = 'expr' if len(node.children) > 0 else str(node.children[0])
+            if node.children:
+                expand_node(node.children[0], form_parts, position)
+                
+        elif node.data == 'single':
+            # expr → term
+            form_parts[position] = 'term'
+            steps.append(' '.join(form_parts))
+            if node.children:
+                expand_node(node.children[0], form_parts, position)
+                
+        elif node.data == 'add':
+            # expr → expr + term
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['expr', '+', 'term'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            # Expand right term first (RMD)
+            term_pos = find_rightmost_nonterminal(form_parts)
+            if term_pos >= 0:
+                expand_node(node.children[1], form_parts, term_pos)
+            # Then expand left expr
+            expr_pos = find_rightmost_nonterminal(form_parts)
+            if expr_pos >= 0:
+                expand_node(node.children[0], form_parts, expr_pos)
+                
+        elif node.data == 'sub':
+            # expr → expr - term
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['expr', '-', 'term'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            term_pos = find_rightmost_nonterminal(form_parts)
+            if term_pos >= 0:
+                expand_node(node.children[1], form_parts, term_pos)
+            expr_pos = find_rightmost_nonterminal(form_parts)
+            if expr_pos >= 0:
+                expand_node(node.children[0], form_parts, expr_pos)
+                
+        elif node.data == 'single_factor':
+            # term → factor
+            form_parts[position] = 'factor'
+            steps.append(' '.join(form_parts))
+            if node.children:
+                expand_node(node.children[0], form_parts, position)
+                
+        elif node.data == 'mul':
+            # term → term * factor
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['term', '*', 'factor'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            # Expand right factor first (RMD)
+            factor_pos = find_rightmost_nonterminal(form_parts)
+            if factor_pos >= 0:
+                expand_node(node.children[1], form_parts, factor_pos)
+            # Then expand left term
+            term_pos = find_rightmost_nonterminal(form_parts)
+            if term_pos >= 0:
+                expand_node(node.children[0], form_parts, term_pos)
+                
+        elif node.data == 'paren':
+            # factor → ( expr )
+            left_part = form_parts[:position]
+            right_part = form_parts[position+1:]
+            form_parts.clear()
+            form_parts.extend(left_part + ['(', 'expr', ')'] + right_part)
+            steps.append(' '.join(form_parts))
+            
+            # Find expr position
+            expr_pos = find_rightmost_nonterminal(form_parts)
+            if expr_pos >= 0:
+                expand_node(node.children[0], form_parts, expr_pos)
+                
+        elif node.data == 'var':
+            # factor → NAME
+            form_parts[position] = str(node.children[0])
+            steps.append(' '.join(form_parts))
+            
+        elif node.data == 'number':
+            # factor → NUMBER
+            form_parts[position] = str(node.children[0])
+            steps.append(' '.join(form_parts))
+    
+    form = ['expr']
+    expand_node(tree, form, 0)
     return steps
